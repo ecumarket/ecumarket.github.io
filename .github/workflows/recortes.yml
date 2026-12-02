@@ -36,8 +36,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          paso() { "$@" 2>&1 | tee -a log.txt || { echo "::error title=$1 $2::$(tail -c 1500 log.txt | tr "
-" " ")"; exit 1; }; }
+          paso() { "$@" 2>&1 | tee -a log.txt || { echo "::error title=$1 $2::$(tail -c 1500 log.txt | tr '\n' ' ')"; exit 1; }; }
           paso npm install --no-audit --no-fund
           paso node cortar.mjs fotos png
           paso node huecos.mjs png
