@@ -95,6 +95,28 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 .sec{display:flex;align-items:center;justify-content:center;width:100%;border:1.5px solid var(--negro);background:transparent;border-radius:999px;padding:13px;font-weight:700;font-size:15px;text-decoration:none;color:var(--negro);cursor:pointer;margin-top:8px}
 .cerrar{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:22px;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(43,42,40,.15)}
 .firma{text-align:center;padding:10px 16px 130px;font-family:Spectral,Georgia,serif;font-style:italic;font-weight:300;font-size:22px}
+/* móvil pequeño: más sitio para las fotos */
+@media (max-width:420px){
+  .cab{height:206px}.marca{padding:14px 18px 16px 16px}.marca b{font-size:38px}.frase{font-size:23px;top:30px}.orig{top:118px}
+  .rej{gap:10px;padding:4px 12px 110px}.filtros{padding:0 12px 12px}.cuenta{padding:0 12px 8px}
+  .p{border-radius:16px}.p .img.rec{padding:8px}.p .inf{padding:8px 10px 11px}.m{font-size:15px}.p .inf .tl{font-size:17px}.pr{font-size:18px}
+}
+/* ordenador: se usa todo el ancho; las columnas salen solas según el ancho y el zoom */
+@media (min-width:900px){
+  .envoltura{max-width:min(1680px,100%);padding:0 24px}
+  .cab{height:250px}.marca b{font-size:52px}.frase{font-size:34px;right:24px}.orig{right:24px;top:150px;font-size:14px}
+  .filtros{flex-wrap:wrap;overflow:visible;padding:0 16px 16px}
+  .rej{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;padding:4px 16px 120px}
+  .p{transition:transform .15s,box-shadow .15s}.p:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(60,45,30,.16)}
+  .pie{left:auto;right:24px;bottom:20px;padding:0}.pie a{max-width:none;padding:15px 26px;box-shadow:0 12px 28px rgba(43,42,40,.28)}
+  .velo{align-items:center;padding:24px}
+  .det{max-width:1040px;border-radius:24px;max-height:90vh}
+  .det:has(> img){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  .det:has(> img) img{max-height:90vh;height:100%;min-height:420px}
+  .det:has(> img) .c{overflow:auto;padding:30px 28px}
+  .det .c > .fila{padding-right:52px}
+}
+@media (min-width:1500px){.rej{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}}
 </style>
 </head>
 <body>
