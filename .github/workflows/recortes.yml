@@ -1,0 +1,47 @@
+# Recorta solas las fotos de las prendas nuevas (las que pueden salir en stories y aún no tienen recorte).
+# Mira cada 3 horas; si no falta ninguna, termina en segundos sin instalar nada.
+name: Recortes
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/recortes/**', '.github/workflows/recortes.yml']
+permissions:
+  contents: write
+concurrency:
+  group: recortes
+  cancel-in-progress: false
+jobs:
+  recortar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - id: f
+        name: Fotos sin recorte
+        run: node .github/recortes/faltan.mjs
+      - if: steps.f.outputs.n != '0'
+        uses: actions/cache@v4
+        with:
+          path: .github/recortes/node_modules
+          key: recortes-${{ hashFiles('.github/recortes/package.json') }}
+      - if: steps.f.outputs.n != '0'
+        name: Recortar
+        working-directory: .github/recortes
+        run: |
+          npm install --no-audit --no-fund
+          node cortar.mjs fotos png
+          node huecos.mjs png
+          node webp.mjs png ../../recortes
+      - if: steps.f.outputs.n != '0'
+        name: Publicar
+        run: |
+          git config user.name "ECU MARKET (recortes)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add recortes
+          git diff --cached --quiet || (git commit -m "Recortes nuevos" && git push)

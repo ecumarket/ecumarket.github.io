@@ -1,0 +1,10 @@
+{
+  "name": "recortes",
+  "private": true,
+  "type": "module",
+  "description": "Quita el fondo de las fotos de las prendas (BiRefNet_lite, licencia MIT) para las stories y la web.",
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "sharp": "0.34.5"
+  }
+}
