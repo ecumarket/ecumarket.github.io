@@ -41,6 +41,7 @@ jobs:
           paso node cortar.mjs fotos png
           paso node huecos.mjs png
           paso node webp.mjs png ../../recortes
+          paso node color.mjs ../../recortes
       - if: steps.f.outputs.n != '0'
         name: Publicar
         run: |
