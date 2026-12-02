@@ -6,9 +6,22 @@
 //    (P6-05 celeste) con más color (H). Se conservan pliegues y textura;
 //  - de varios colores o con estampados oscuros: solo se iguala un poco la luz.
 // Solo la ropa: el calzado se deja tal cual. La ficha de la web sigue enseñando la foto original con su fondo.
-// Uso: node color.mjs <carpeta recortes>      (corrige lo que aún no está corregido; color.json lleva la cuenta)
-//      node color.mjs <entrada.webp> <salida.png>   (prueba con una sola imagen)
-import sharp from 'sharp'; import fs from 'fs';
+// Si la hoja dice el color real (columna COLOR de PRENDAS), no se adivina: la prenda se lleva a ese color
+// (blanco puro, gris, negro, o el tono de la tabla COLORES) conservando la luz de pliegues y textura. Con COLOR,
+// también se corrige el calzado (P7-03, zapato blanco con luz amarilla).
+// El recorte sin tocar se guarda en recortes/crudo/ para poder rehacerlo si cambia el color.
+// Uso: node color.mjs <carpeta recortes>      (corrige lo pendiente; color.json lleva la cuenta)
+//      node color.mjs <entrada.webp> <salida.png> [color]   (prueba con una sola imagen)
+//      node color.mjs --pendientes <carpeta recortes>        (solo dice cuántas hay pendientes; sin sharp)
+import fs from 'fs';
+const sharp = process.argv[2] === '--pendientes' ? null : (await import('sharp')).default;
+
+// color real -> tono (con luz de prenda clara); los neutros van aparte. "Celeste" es el que se eligió para P6-05 (H).
+export const COLORES = { 'celeste': [146, 157, 195], 'azul': [72, 104, 172], 'azul marino': [42, 52, 84], 'beige': [205, 185, 156], 'crema': [236, 226, 206],
+  'marrón': [122, 86, 60], 'camel': [190, 145, 100], 'rosa': [226, 170, 176], 'rojo': [182, 42, 48], 'burdeos': [112, 36, 48], 'verde': [80, 132, 92],
+  'verde oliva': [112, 112, 72], 'amarillo': [226, 190, 62], 'naranja': [222, 122, 52], 'morado': [122, 82, 142], 'lila': [182, 162, 212] };
+export const NEUTROS = ['blanco', 'gris', 'negro'];
+export const normaColor = c => String(c || '').trim().toLowerCase().replace(/marron/, 'marrón');
 
 const luma = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
 const tono = (r, g, b) => { const M = Math.max(r, g, b), m = Math.min(r, g, b); if (M - m < 6) return -1; const h = M === r ? 60 * (((g - b) / (M - m)) % 6) : M === g ? 60 * ((b - r) / (M - m) + 2) : 60 * ((r - g) / (M - m) + 4); return (h + 360) % 360; };
@@ -27,7 +40,9 @@ function desenfocar(P, w, h, s) {
   for (let k = 0; k < 3; k++) { pasa(P, t, true); pasa(t, P, false); }
 }
 
-export function corregir(q, W, H) {
+export function corregir(q, W, H, color) {
+  color = normaColor(color); const hex = /^#[0-9a-f]{6}$/.test(color) ? [1, 3, 5].map(i => parseInt(color.substr(i, 2), 16)) : null;
+  const blanca = color === 'blanco', neutro = NEUTROS.includes(color), tonoReal = hex || COLORES[color];
   const k = Math.min(1, 220 / Math.max(W, H)), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
   // pequeña (media por zonas), sin las partes muy oscuras (letras, estampados): así no salen halos
   const sm = new Float32Array(w * h * 4), cnt = new Float32Array(w * h);
@@ -53,10 +68,15 @@ export function corregir(q, W, H) {
   const col = S.filter(z => z[0] >= 0.06 && z[4] >= 0 && !tinte(z)), colFr = col.length / Math.max(1, S.length - S.filter(tinte).length);
   const media = [1, 2, 3].map(c => S.reduce((a, z) => a + z[c], 0) / S.length);
   const oscuras = ls.filter(l => l < T90 * 0.5).length / ls.length;
-  let modo = satMedia < 0.04 || colFr < 0.3 ? 'blanca' : 'varios', ref = null, tope = 1.6;
-  if (modo === 'blanca') {   // D: luz y color parejos; si es de un tono muy pálido, lo conserva a medias
-    const Lm = luma(...media); ref = media.map(v => (Lm + (v - Lm) * 0.5) * T90 / Lm);
-    if (oscuras > 0.12) modo = 'varios';
+  let modo = neutro || (!tonoReal && (satMedia < 0.04 || colFr < 0.3)) ? 'blanca' : 'varios', ref = null, tope = 1.6;
+  if (tonoReal) {   // se sabe el color: ese tono, con la luz media de la prenda
+    // con un tono exacto (#rrggbb, elegido en la app con el selector o el cuentagotas) la prenda bien iluminada sale de ese tono;
+    // con un nombre, el tono de la tabla con la luz media de la foto
+    modo = 'color'; tope = hex ? 3 : 2.4; const Lt = luma(...tonoReal); ref = hex ? hex.slice() : tonoReal.map(v => v * T75 / Lt);
+  } else if (modo === 'blanca') {   // D: luz y color parejos; si es de un tono muy pálido, lo conserva a medias
+    // si se sabe que es blanca (columna COLOR = Blanco), blanco puro; si no, un tono muy pálido se conserva a medias.
+    // Los logos y estampados oscuros no cuentan para la luz suave, así que no se aclaran ni dejan halo.
+    const Lm = luma(...media); ref = media.map(v => (Lm + (v - Lm) * (neutro ? 0 : 0.5)) * (neutro && !blanca ? Lm : T90) / Lm);
   } else if (oscuras <= 0.12) {
     const bins = new Array(12).fill(0); col.forEach(z => bins[Math.round(z[4] / 30) % 12]++);
     const cen = bins.indexOf(Math.max(...bins)) * 30, dist = z => { const d = Math.abs(z[4] - cen) % 360; return Math.min(d, 360 - d); };
@@ -77,7 +97,7 @@ export function corregir(q, W, H) {
     if (modo === 'varios') { const mm = Math.max(0.8, Math.min(1.35, Math.pow(T90 / Math.max(20, luma(B[o], B[o + 1], B[o + 2])), 0.7))); for (let c = 0; c < 3; c++) q[p + c] = Math.min(255, q[p + c] * mm); }
     else for (let c = 0; c < 3; c++) q[p + c] = Math.min(255, q[p + c] * Math.max(0.6, Math.min(tope, ref[c] / Math.max(20, B[o + c]))));   // con tope: lo oscuro de verdad no se vuelve gris
   }
-  if (modo !== 'color') {   // exposición: las blancas que salen grises, cerca del blanco; las grises de verdad, poco
+  if (modo !== 'color' && (!neutro || blanca)) {   // exposición (no en lo que se sabe gris o negro): las blancas que salen grises, cerca del blanco; las grises de verdad, poco
     const mx = []; for (let j = 0; j < q.length; j += 64) if (q[j + 3] > 200) mx.push(Math.max(q[j], q[j + 1], q[j + 2])); mx.sort((a, b) => a - b);
     const c95 = mx[Math.floor(mx.length * 0.95)] || 230;
     const g = c95 > 180 ? Math.max(1, Math.min(1.45, 246 / c95)) : c95 > 150 ? Math.max(1, Math.min(1.1, 246 / c95)) : Math.max(1, Math.min(1.08, 200 / c95)), gam = c95 > 180 ? 0.86 : 1;
@@ -86,27 +106,47 @@ export function corregir(q, W, H) {
   return modo;
 }
 
-async function corregirArchivo(ent) {
+async function corregirArchivo(ent, color) {
   const { data, info } = await sharp(fs.readFileSync(ent)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const modo = corregir(data, info.width, info.height);
+  const modo = corregir(data, info.width, info.height, color);
   return { modo, img: sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }) };
 }
 
-const [, , A, B2] = process.argv;
-if (B2) { const r = await corregirArchivo(A); await r.img.png().toFile(B2); console.log(r.modo); }
-else if (A) {
+// qué hay que (re)hacer: ropa sin corregir, o prenda cuyo COLOR ha cambiado; el calzado solo si tiene COLOR
+export function pendientes(j, L, C) {
+  const calzado = new Set(j.calzado || []), colores = j.colores || {}, out = [];
+  for (const id of new Set(j.recortar || [])) {
+    if (!L[id]) continue;
+    const col = normaColor(colores[id]); if (calzado.has(id) && !col) { if (C[id]) out.push([id, null]); continue; }   // calzado sin color: tal cual (vuelve al crudo si se quitó)
+    if (!C[id] || C[id].v !== L[id] || C[id].color !== col) out.push([id, col]);
+  }
+  return out;
+}
+export async function catalogo() {
   const CATALOGO = 'https://script.google.com/macros/s/AKfycbynX0uyyQP_IRfgeq2PDNimsdVhW-XDuew0iCyHbbAQEdwbvOJdPtTXObQja99QAfIvLw/exec?formato=json';
   const r = await fetch(CATALOGO, { redirect: 'follow' }); if (!r.ok) throw new Error('catálogo: ' + r.status);
-  const j = await r.json(); if (!Array.isArray(j.calzado)) throw new Error('el catálogo aún no dice qué es calzado');
-  const calzado = new Set(j.calzado), L = JSON.parse(fs.readFileSync(A + '/lista.json', 'utf8'));
-  let C = {}; try { C = JSON.parse(fs.readFileSync(A + '/color.json', 'utf8')); } catch (e) { }
+  const j = await r.json(); if (!Array.isArray(j.calzado) || !j.colores) throw new Error('el catálogo aún no da calzado y colores');
+  return j;
+}
+const leer = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return {}; } };
+
+const [, , A, B2, C3] = process.argv;
+if (A === '--pendientes') {
+  const n = pendientes(await catalogo(), leer(B2 + '/lista.json'), leer(B2 + '/color.json')).length;
+  console.log(n + ' recortes con el color pendiente'); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'c=' + n + '\n');
+} else if (B2) { const r = await corregirArchivo(A, C3); await r.img.png().toFile(B2); console.log(r.modo); }
+else if (A) {
+  const j = await catalogo(), L = leer(A + '/lista.json'), C = leer(A + '/color.json'); fs.mkdirSync(A + '/crudo', { recursive: true });
   let n = 0;
-  for (const id of Object.keys(L)) {
-    if (C[id] === L[id] || calzado.has(id) || !(j.recortar || []).includes(id) || !fs.existsSync(A + '/' + id + '.webp')) continue;
-    const x = await corregirArchivo(A + '/' + id + '.webp');
-    fs.writeFileSync(A + '/' + id + '.webp', await x.img.webp({ quality: 84, alphaQuality: 92 }).toBuffer());
-    L[id] = Date.now().toString(36) + n; C[id] = L[id]; n++; console.log(id, x.modo);
+  for (const [id, col] of pendientes(j, L, C)) {
+    const f = A + '/' + id + '.webp', cr = A + '/crudo/' + id + '.webp';
+    if (!fs.existsSync(f)) continue;
+    // el crudo: si el recorte es nuevo (lista cambió desde la última corrección) o no hay crudo, el recorte actual es el crudo
+    if (!fs.existsSync(cr) || !C[id] || C[id].v !== L[id]) fs.copyFileSync(f, cr);
+    if (col === null) { fs.copyFileSync(cr, f); delete C[id]; }
+    else { const x = await corregirArchivo(cr, col); fs.writeFileSync(f, await x.img.webp({ quality: 84, alphaQuality: 92 }).toBuffer()); console.log(id, col || 'auto', x.modo); }
+    L[id] = Date.now().toString(36) + n; if (col !== null) C[id] = { v: L[id], color: col }; n++;
   }
   fs.writeFileSync(A + '/lista.json', JSON.stringify(L)); fs.writeFileSync(A + '/color.json', JSON.stringify(C));
-  console.log(n + ' recortes de ropa corregidos');
+  console.log(n + ' recortes corregidos');
 }

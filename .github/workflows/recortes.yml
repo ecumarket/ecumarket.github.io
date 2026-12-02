@@ -25,12 +25,15 @@ jobs:
       - id: f
         name: Fotos sin recorte
         run: node .github/recortes/faltan.mjs
-      - if: steps.f.outputs.n != '0'
+      - id: c
+        name: Color pendiente (prendas nuevas o con COLOR cambiado en la hoja)
+        run: node .github/recortes/color.mjs --pendientes recortes
+      - if: steps.f.outputs.n != '0' || steps.c.outputs.c != '0'
         uses: actions/cache@v4
         with:
           path: .github/recortes/node_modules
           key: recortes-${{ hashFiles('.github/recortes/package.json') }}
-      - if: steps.f.outputs.n != '0'
+      - if: steps.f.outputs.n != '0' || steps.c.outputs.c != '0'
         name: Recortar
         working-directory: .github/recortes
         shell: bash
@@ -38,11 +41,13 @@ jobs:
           set -o pipefail
           paso() { "$@" 2>&1 | tee -a log.txt || { echo "::error title=$1 $2::$(tail -c 1500 log.txt | tr '\n' ' ')"; exit 1; }; }
           paso npm install --no-audit --no-fund --onnxruntime-node-install-cuda=skip
-          paso node cortar.mjs fotos png
-          paso node huecos.mjs png
-          paso node webp.mjs png ../../recortes
+          if [ -d fotos ] && [ "$(ls fotos)" ]; then
+            paso node cortar.mjs fotos png
+            paso node huecos.mjs png
+            paso node webp.mjs png ../../recortes
+          fi
           paso node color.mjs ../../recortes
-      - if: steps.f.outputs.n != '0'
+      - if: steps.f.outputs.n != '0' || steps.c.outputs.c != '0'
         name: Publicar
         run: |
           git config user.name "ECU MARKET (recortes)"
