@@ -1,9 +1,9 @@
 # Recorta solas las fotos de las prendas nuevas (las que pueden salir en stories y aún no tienen recorte).
-# Mira cada 3 horas; si no falta ninguna, termina en segundos sin instalar nada.
+# Mira cada 15 minutos; si no falta ninguna, termina en segundos sin instalar nada.
 name: Recortes
 on:
   schedule:
-    - cron: '23 */3 * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
