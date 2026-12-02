@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - id: f
         name: Fotos sin recorte
         run: node .github/recortes/faltan.mjs
@@ -33,11 +33,15 @@ jobs:
       - if: steps.f.outputs.n != '0'
         name: Recortar
         working-directory: .github/recortes
+        shell: bash
         run: |
-          npm install --no-audit --no-fund
-          node cortar.mjs fotos png
-          node huecos.mjs png
-          node webp.mjs png ../../recortes
+          set -o pipefail
+          paso() { "$@" 2>&1 | tee -a log.txt || { echo "::error title=$1 $2::$(tail -c 1500 log.txt | tr "
+" " ")"; exit 1; }; }
+          paso npm install --no-audit --no-fund
+          paso node cortar.mjs fotos png
+          paso node huecos.mjs png
+          paso node webp.mjs png ../../recortes
       - if: steps.f.outputs.n != '0'
         name: Publicar
         run: |
