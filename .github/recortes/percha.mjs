@@ -5,7 +5,8 @@
 //   node percha.mjs <recortes>                 los hace → <recortes>/sinpercha/<id>.webp y sinpercha/lista.json {id: {v, hay}}
 // v = versión del recorte del que sale (lista.json); hay = se quitó algo (si no, se usa el recorte normal).
 // En sinpercha/no.json van las prendas donde el modelo no acierta (la percha se confunde con tirantes): no se tocan; su versión sin percha, si la hay, se hizo a mano
-// y vale mientras no cambie el recorte (si cambia, se borra y queda con percha hasta rehacerla).
+// y vale mientras no cambie el recorte. Si hay sinpercha/mascara/<id>.png (gris, del tamaño del recorte: blanco = se queda, negro = fuera), se vuelve a aplicar
+// sola cuando cambia el recorte o su color (3-dic: al cambiar el COLOR de P2-14 se perdía la versión hecha a mano). Sin máscara, se borra y queda con percha.
 import fs from 'fs';
 const CATALOGO = 'https://script.google.com/macros/s/AKfycbynX0uyyQP_IRfgeq2PDNimsdVhW-XDuew0iCyHbbAQEdwbvOJdPtTXObQja99QAfIvLw/exec?formato=json';
 const leer = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return {}; } };
@@ -53,6 +54,14 @@ export async function sinPercha(seg, sharp, buf, tmp) {
   return sharp(data, { raw: { width: W, height: H, channels: 4 } }).trim({ threshold: 1 }).webp({ quality: 84, alphaQuality: 92 }).toBuffer();
 }
 
+/** Versión sin percha hecha a mano guardada como máscara: se aplica al recorte (mismo tamaño) y se ajusta a la prenda. */
+export async function conMascara(sharp, buf, masc) {
+  const { data, info } = await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const m = await sharp(masc).extractChannel(0).resize(info.width, info.height, { fit: 'fill' }).raw().toBuffer();
+  for (let i = 0; i < info.width * info.height; i++) data[i * 4 + 3] = Math.min(data[i * 4 + 3], m[i]);
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).trim({ threshold: 1 }).webp({ quality: 84, alphaQuality: 92 }).toBuffer();
+}
+
 const [, , A, B] = process.argv;
 if (A === '--pendientes') {
   const r = await fetch(CATALOGO, { redirect: 'follow' }); const j = await r.json();
@@ -63,11 +72,12 @@ if (A === '--pendientes') {
   const L = leer(A + '/lista.json'), S = leer(A + '/sinpercha/lista.json'), NO = leer(A + '/sinpercha/no.json'); fs.mkdirSync(A + '/sinpercha', { recursive: true });
   const ids = pendientes(j, L, S, NO); if (!ids.length) { console.log('0 pendientes'); process.exit(0); }
   const sharp = (await import('sharp')).default; sharp.cache(false);
-  const { pipeline } = await import('@huggingface/transformers'); const seg = await pipeline('image-segmentation', 'Xenova/segformer_b2_clothes', { dtype: 'fp32' });
+  const seg = ids.some(id => !NO[id]) ? await (await import('@huggingface/transformers')).pipeline('image-segmentation', 'Xenova/segformer_b2_clothes', { dtype: 'fp32' }) : null;
   const tmp = A + '/sinpercha/_tmp.png';
   for (const id of ids) {
     const f = A + '/' + id + '.webp', o = A + '/sinpercha/' + id + '.webp'; if (!fs.existsSync(f)) continue;
-    const b = NO[id] ? null : await sinPercha(seg, sharp, fs.readFileSync(f), tmp);
+    const mf = A + '/sinpercha/mascara/' + id + '.png';
+    const b = NO[id] ? (fs.existsSync(mf) ? await conMascara(sharp, fs.readFileSync(f), fs.readFileSync(mf)) : null) : await sinPercha(seg, sharp, fs.readFileSync(f), tmp);
     if (b) fs.writeFileSync(o, b); else if (fs.existsSync(o)) fs.unlinkSync(o);
     S[id] = { v: L[id], hay: !!b, no: !!NO[id] }; console.log(id, b ? 'sin percha' : 'igual');
   }
