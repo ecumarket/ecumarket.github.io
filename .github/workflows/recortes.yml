@@ -54,7 +54,7 @@ jobs:
       - if: steps.f.outputs.n != '0' || steps.c.outputs.c != '0' || steps.p.outputs.p != '0'
         name: Publicar
         run: |
-          git config user.name "ECU MARKET (recortes)"
+          git config user.name "CALIDAD 593 (recortes)"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add recortes
           git diff --cached --quiet || (git commit -m "Recortes nuevos" && git push)
