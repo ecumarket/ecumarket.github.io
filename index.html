@@ -188,12 +188,13 @@ function foto(p, w) {
   return id ? 'https://lh3.googleusercontent.com/d/' + id[1] + '=w' + w + (v ? '?v=' + v[1] : '') : fotoDrive(p, w);
 }
 /* Prendas recortadas (sin fondo): recortes/<id de la foto>.webp; lista.json dice cuáles hay. Sin recorte, sale la foto. */
-var REC = {};
+var REC = {}, SP = {};
 function idFoto(p) { var m = /[?&]id=([A-Za-z0-9_-]+)/.exec(p.foto || ""); return m ? m[1] : ""; }
 function tarjetaFoto(p) {
   var id = idFoto(p); if (!p.foto) return '<div class="img"></div>';
   if (!REC[id]) return '<div class="img">' + imgFoto(p, 600, ' loading="lazy"') + '</div>';
-  return '<div class="img rec"><span class="obj"><img src="recortes/' + esc(id) + '.webp?v=' + esc(REC[id]) + '" data-foto="' + esc(foto(p, 600)) + '" alt="" loading="lazy" onerror="sinRecorte(this)"></span></div>';
+  var sp = SP[id] && SP[id].hay && SP[id].v === REC[id];   // versión sin percha (la hace la revisión automática)
+  return '<div class="img rec"><span class="obj"><img src="recortes/' + (sp ? 'sinpercha/' : '') + esc(id) + '.webp?v=' + esc(REC[id]) + '" data-foto="' + esc(foto(p, 600)) + '" alt="" loading="lazy" onerror="sinRecorte(this)"></span></div>';
 }
 function sinRecorte(img) { var c = img.closest('.img'), o = c.querySelector('.obj'); if (o) { c.appendChild(img); o.remove(); } c.classList.remove('rec'); img.onerror = function () { sinFoto(img); }; img.src = img.getAttribute('data-foto'); }
 function tallaHtml(p) { var d = tipoDato(p), v = String(p.talla); return d.rot === 'Número' && !/^d/.test(v) ? '<span class="tl lar">' + esc(v) + '</span>' : '<span class="tl' + (v.length > 4 ? ' lar' : '') + '"><small>' + (d.rot === 'Número' ? 'Nº' : d.rot.toUpperCase()) + '</small>' + esc(v) + '</span>'; }
@@ -359,6 +360,7 @@ function arrancar(d) {
 function cargar() {
   // copia de la última carga para que se vea al instante; luego se actualiza
   try { var g = JSON.parse(localStorage.getItem('ecu_cat') || 'null'); if (g && g.items) arrancar(g); } catch (e) { }
+  fetch('recortes/sinpercha/lista.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (l) { SP = l; if (C) pintar(); }).catch(function () { });
   fetch('recortes/lista.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (l) { REC = l; if (C) pintar(); }).catch(function () { });
   fetch(FUENTE, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) { try { localStorage.setItem('ecu_cat', JSON.stringify(d)); } catch (e) { } arrancar(d); })

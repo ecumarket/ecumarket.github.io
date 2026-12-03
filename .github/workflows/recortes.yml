@@ -28,12 +28,15 @@ jobs:
       - id: c
         name: Color pendiente (prendas nuevas o con COLOR cambiado en la hoja)
         run: node .github/recortes/color.mjs --pendientes recortes
-      - if: steps.f.outputs.n != '0' || steps.c.outputs.c != '0'
+      - id: p
+        name: Sin percha pendiente (ropa nueva o recorte cambiado)
+        run: node .github/recortes/percha.mjs --pendientes recortes
+      - if: steps.f.outputs.n != '0' || steps.c.outputs.c != '0' || steps.p.outputs.p != '0'
         uses: actions/cache@v4
         with:
           path: .github/recortes/node_modules
           key: recortes-${{ hashFiles('.github/recortes/package.json') }}
-      - if: steps.f.outputs.n != '0' || steps.c.outputs.c != '0'
+      - if: steps.f.outputs.n != '0' || steps.c.outputs.c != '0' || steps.p.outputs.p != '0'
         name: Recortar
         working-directory: .github/recortes
         shell: bash
@@ -47,7 +50,8 @@ jobs:
             paso node webp.mjs png ../../recortes
           fi
           paso node color.mjs ../../recortes
-      - if: steps.f.outputs.n != '0' || steps.c.outputs.c != '0'
+          paso node percha.mjs ../../recortes
+      - if: steps.f.outputs.n != '0' || steps.c.outputs.c != '0' || steps.p.outputs.p != '0'
         name: Publicar
         run: |
           git config user.name "ECU MARKET (recortes)"
