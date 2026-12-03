@@ -4,7 +4,8 @@
 //   node percha.mjs --pendientes <recortes>   cuántos faltan (sin instalar nada)
 //   node percha.mjs <recortes>                 los hace → <recortes>/sinpercha/<id>.webp y sinpercha/lista.json {id: {v, hay}}
 // v = versión del recorte del que sale (lista.json); hay = se quitó algo (si no, se usa el recorte normal).
-// En sinpercha/no.json van las prendas donde no queda bien (p. ej. la percha se confunde con tirantes): se dejan con percha.
+// En sinpercha/no.json van las prendas donde el modelo no acierta (la percha se confunde con tirantes): no se tocan; su versión sin percha, si la hay, se hizo a mano
+// y vale mientras no cambie el recorte (si cambia, se borra y queda con percha hasta rehacerla).
 import fs from 'fs';
 const CATALOGO = 'https://script.google.com/macros/s/AKfycbynX0uyyQP_IRfgeq2PDNimsdVhW-XDuew0iCyHbbAQEdwbvOJdPtTXObQja99QAfIvLw/exec?formato=json';
 const leer = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return {}; } };
