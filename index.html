@@ -82,6 +82,17 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 .pie{position:fixed;left:0;right:0;bottom:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
 .pie a{pointer-events:auto;max-width:728px;margin:0 auto}
 .wa{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--negro);color:#fff;border-radius:999px;padding:16px;font-weight:700;font-size:17px;text-decoration:none}
+/* pedido: el cliente marca prendas y el botón de abajo las pide todas juntas por WhatsApp */
+.pw{position:relative;min-width:0}
+.pw .marcar{position:absolute;top:10px;left:10px;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--negro);background:rgba(255,255,255,.92);color:var(--negro);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:1}
+.pw .marcar svg{width:18px;height:18px;opacity:.18}
+.pw.elegida .marcar{background:var(--negro);color:#fff}
+.pw.elegida .marcar svg{opacity:1}
+.pw.elegida .p{box-shadow:0 0 0 2.5px var(--negro)}
+.pie .wa.off{background:#fff;color:var(--suave);border:1.5px solid var(--linea);cursor:default}
+.pie .wa.aviso{color:var(--negro);border-color:var(--negro)}
+.cuenta .elegidas{font-weight:700;color:var(--negro);margin-right:auto;white-space:nowrap}
+.cuenta .elegidas button{border:0;background:none;color:var(--suave);text-decoration:underline;cursor:pointer;font:inherit;font-weight:600;padding:0 0 0 6px}
 /* ficha */
 .velo{position:fixed;inset:0;background:rgba(43,42,40,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .velo.on{display:flex}
@@ -227,14 +238,48 @@ function pintar() {
   $('cuenta').innerHTML = '<span>' + l.length + (l.length === 1 ? ' prenda' : ' prendas') + (hayFiltro() ? ' con estos filtros' : ' disponibles') + '</span>' +
     (hayFiltro() ? '<button class="chip quitar" onclick="quitarFiltros()">Quitar filtros ✕</button>' : '');
   $('rej').innerHTML = l.length ? l.map(function (p) {
-    var i = C.items.indexOf(p);
-    return '<button class="p" onclick="ver(' + i + ')" aria-label="' + esc(nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.precio != null ? ', ' + precio(p.precio) : '')) + '">' +
+    var i = C.items.indexOf(p), si = SEL.indexOf(p.id) >= 0;
+    return '<div class="pw' + (si ? ' elegida' : '') + '"><button class="p" onclick="ver(' + i + ')" aria-label="' + esc(nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.precio != null ? ', ' + precio(p.precio) : '')) + '">' +
       tarjetaFoto(p) +
       (p.reservada ? '<span class="res">Reservada</span>' : '') +
       '<div class="inf"><span class="m" style="display:block">' + esc(nombre(p)) + '</span><div class="fila2">' +
       (p.precio != null ? '<span class="pr">' + precioHtml(p.precio) + '</span>' : '<span class="pr preg">Pregunta el precio</span>') +
-      (p.talla ? tallaHtml(p) : '') + '</div></div></button>';
+      (p.talla ? tallaHtml(p) : '') + '</div></div></button>' +
+      '<button class="marcar" onclick="elegir(' + i + ')" aria-pressed="' + si + '" aria-label="' + (si ? 'Quitar de mi pedido' : 'Añadir a mi pedido') + '">' + CHECK + '</button></div>';
   }).join('') : '<div class="vacio">No hay prendas con estos filtros ahora mismo.<br><br><button class="chip quitar" onclick="quitarFiltros()">Quitar filtros</button></div>';
+  pintarPedido();
+}
+/* Pedido: las prendas marcadas (se recuerdan en este navegador). El botón de abajo se enciende con una o más
+   y abre WhatsApp con sus códigos. */
+var SEL = [], CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+try { SEL = JSON.parse(localStorage.getItem('ecu_pedido') || '[]') || []; } catch (e) { SEL = []; }
+function guardarPedido() { try { localStorage.setItem('ecu_pedido', JSON.stringify(SEL)); } catch (e) { } }
+function elegir(i) {
+  var id = C.items[i].id, k = SEL.indexOf(id);
+  if (k >= 0) SEL.splice(k, 1); else SEL.push(id);
+  guardarPedido(); pintar();
+  if ($('velo').classList.contains('on')) ver(i);
+}
+function vaciarPedido() { SEL = []; guardarPedido(); pintar(); }
+function lineaPrenda(p) { return p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.precio != null ? ', ' + precio(p.precio) : '') + ')'; }
+function mensajePedido(ps) {
+  if (ps.length === 1) return 'Hola! Vengo del catálogo de ECU MARKET y me interesa la prenda ' + lineaPrenda(ps[0]) + '. ¿Sigue disponible?';
+  return 'Hola! Vengo del catálogo de ECU MARKET y me interesan estas prendas:\n' + ps.map(function (p) { return '• ' + lineaPrenda(p); }).join('\n') + '\n¿Siguen disponibles?';
+}
+function pintarPedido() {
+  if (!C || !C.whatsapp) return;
+  var ps = SEL.map(function (id) { return C.items.filter(function (p) { return p.id === id; })[0]; }).filter(Boolean), a = $('waPie');
+  a.classList.remove('aviso');
+  if (ps.length) {
+    a.classList.remove('off'); a.removeAttribute('aria-disabled'); a.href = wa(mensajePedido(ps));
+    a.innerHTML = WA + (ps.length === 1 ? 'Pedir ' + esc(ps[0].id) + ' por WhatsApp' : 'Pedir ' + ps.length + ' prendas por WhatsApp');
+  } else {
+    a.classList.add('off'); a.setAttribute('aria-disabled', 'true'); a.removeAttribute('href');
+    a.innerHTML = WA + 'Marca las prendas que te gustan';
+  }
+  var c = $('cuenta'), e = c.querySelector('.elegidas');
+  if (e) e.remove();
+  if (ps.length) c.firstChild.insertAdjacentHTML('afterend', '<span class="elegidas">' + ps.length + (ps.length === 1 ? ' elegida' : ' elegidas') + '<button onclick="vaciarPedido()">Quitar</button></span>');
 }
 function ver(i) {
   var p = C.items[i];
@@ -244,7 +289,8 @@ function ver(i) {
     (p.precio != null ? '<span class="pr">' + precioHtml(p.precio) + '</span>' : '<span class="pr preg">Pregunta el precio</span>') +
     '<dl>' + (p.talla ? '<dt>' + tipoDato(p).rot + '</dt><dd>' + esc(p.talla) + '</dd>' : '') + (p.publico ? '<dt>Para</dt><dd>' + esc(p.publico) + '</dd>' : '') + (p.descripcion ? '<dt>Detalle</dt><dd>' + esc(p.descripcion) + '</dd>' : '') +
     '<dt>Código de referencia</dt><dd>' + esc(p.id) + '</dd>' + (p.reservada ? '<dt>Estado</dt><dd>Reservada. Pregunta si se libera.</dd>' : '') + '</dl>' +
-    (C.whatsapp ? '<a class="wa" target="_blank" rel="noopener" href="' + esc(wa(msg)) + '">' + WA + (p.precio == null ? 'Preguntar el precio' : 'Me interesa') + '</a>' : '') +
+    (C.whatsapp ? '<a class="wa" target="_blank" rel="noopener" href="' + esc(wa(msg)) + '">' + WA + (p.precio == null ? 'Preguntar el precio' : 'Me interesa') + '</a>' +
+      '<button class="sec" onclick="elegir(' + i + ')">' + (SEL.indexOf(p.id) >= 0 ? 'En mi pedido ✓ · Quitar' : 'Añadir a mi pedido') + '</button>' : '') +
     '<a class="sec" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Mira esto: ' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + ' ' + enlace(p)) + '">Enviar a alguien</a>' +
     '<button class="sec" onclick="copiar(this,\'' + esc(enlace(p)) + '\')">Copiar enlace</button></div>';
   $('det').innerHTML = h; $('velo').classList.add('on'); document.body.style.overflow = 'hidden';
@@ -258,12 +304,18 @@ function copiar(b, t) {
   else prompt('Copia el enlace:', t);
 }
 $('velo').addEventListener('click', function (e) { if (e.target === this) cerrar(); });
+// sin prendas marcadas, el botón de abajo no abre WhatsApp: explica qué hacer
+$('waPie').addEventListener('click', function (e) {
+  if (!this.classList.contains('off')) return;
+  e.preventDefault(); var a = this; a.classList.add('aviso'); a.innerHTML = WA + 'Toca el círculo de cada prenda';
+  clearTimeout(a._t); a._t = setTimeout(pintarPedido, 2200);
+});
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('velo').classList.contains('on')) cerrar(); });
 
 function arrancar(d) {
   C = d; C.items = C.items || [];
   if (C.whatsapp) {
-    $('waPie').href = wa('Hola! Vengo del catálogo ECU MARKET.'); $('waPie').innerHTML = WA + 'Pídelo por WhatsApp'; $('pie').hidden = false;
+    $('pie').hidden = false;
   }
   $('firma').hidden = false;
   pintar();
