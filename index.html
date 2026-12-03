@@ -104,6 +104,8 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 .velo.on{display:flex}
 .det{background:#FAF9F7;width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:24px 24px 0 0;position:relative}
 .det img{width:100%;display:block;max-height:62vh;object-fit:contain;background:var(--claro)}
+.det img.rec{padding:7% 8%;box-sizing:border-box;background:radial-gradient(80% 70% at 50% 40%,#fff,#E4E4E6)}
+.f-orig{position:absolute;left:14px;top:14px;z-index:2;font:600 13px Inter,system-ui,sans-serif;padding:8px 14px;min-height:36px;border-radius:999px;border:0;background:rgba(255,255,255,.92);color:#2B2A28;box-shadow:0 2px 10px rgba(0,0,0,.12);cursor:pointer}
 .det .c{padding:18px 18px calc(22px + env(safe-area-inset-bottom))}
 .det .fila .m{font-size:24px;white-space:normal}
 .det .tl{font-size:14px;padding:4px 12px}
@@ -202,6 +204,15 @@ function tarjetaFoto(p) {
   var sp = SP[id] && SP[id].hay && SP[id].v === REC[id];   // versión sin percha (la hace la revisión automática)
   return '<div class="img rec"><span class="obj"><img src="recortes/' + (sp ? 'sinpercha/' : '') + esc(id) + '.webp?v=' + esc(REC[id]) + '" data-foto="' + esc(foto(p, 600)) + '" alt="" loading="lazy" onerror="sinRecorte(this)"></span></div>';
 }
+/** Ficha: el recorte con el color corregido (el mismo de la tarjeta) y un botón para ver la foto original (3-dic: en la foto original la luz cambia el color). */
+function fichaFoto(p) {
+  var id = idFoto(p); if (!REC[id]) return imgFoto(p, 1400);
+  var sp = SP[id] && SP[id].hay && SP[id].v === REC[id], src = 'recortes/' + (sp ? 'sinpercha/' : '') + id + '.webp?v=' + REC[id];
+  return '<img class="rec" src="' + esc(src) + '" data-rec="' + esc(src) + '" data-foto="' + esc(foto(p, 1400)) + '" alt="" onerror="recFallo(this)">' +
+    '<button type="button" class="f-orig" onclick="fotoOriginal(this)">Ver foto original</button>';
+}
+function recFallo(i) { i.onerror = function () { sinFoto(i); }; i.className = ''; i.src = i.getAttribute('data-foto'); var b = i.parentNode.querySelector('.f-orig'); if (b) b.parentNode.removeChild(b); }
+function fotoOriginal(b) { var i = b.parentNode.querySelector('img'), rec = i.classList.contains('rec'); i.classList.toggle('rec', !rec); i.src = i.getAttribute(rec ? 'data-foto' : 'data-rec'); b.textContent = rec ? 'Volver' : 'Ver foto original'; }
 function sinRecorte(img) { var c = img.closest('.img'), o = c.querySelector('.obj'); if (o) { c.appendChild(img); o.remove(); } c.classList.remove('rec'); img.onerror = function () { sinFoto(img); }; img.src = img.getAttribute('data-foto'); }
 function tallaHtml(p) { var d = tipoDato(p), v = String(p.talla); return d.rot === 'Número' && !/^d/.test(v) ? '<span class="tl lar">' + esc(v) + '</span>' : '<span class="tl' + (v.length > 4 ? ' lar' : '') + '"><small>' + (d.rot === 'Número' ? 'Nº' : d.rot.toUpperCase()) + '</small>' + esc(v) + '</span>'; }
 function imgFoto(p, w, extra) { return '<img src="' + esc(foto(p, w)) + '" data-alt="' + esc(fotoDrive(p, w)) + '" alt="" onerror="sinFoto(this)"' + (extra || '') + '>'; }
@@ -300,7 +311,7 @@ function pintarPedido() {
 function ver(i) {
   var p = C.items[i];
   var msg = 'Hola! Me interesa ' + p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + ')' + (p.precio == null ? '. ¿Qué precio tiene?' : '.');
-  var h = '<button class="cerrar" onclick="cerrar()" aria-label="Cerrar">×</button>' + (p.foto ? imgFoto(p, 1400) : '') +
+  var h = '<button class="cerrar" onclick="cerrar()" aria-label="Cerrar">×</button>' + (p.foto ? fichaFoto(p) : '') +
     '<div class="c"><div class="fila"><span class="m">' + esc(nombre(p)) + '</span>' + (p.talla ? '<span class="tl">' + esc(pastilla(p)) + '</span>' : '') + '</div>' +
     (p.precio != null ? '<span class="pr">' + precioHtml(p.precio) + '</span>' : '<span class="pr preg">Pregunta el precio</span>') +
     '<dl>' + (p.talla ? '<dt>' + tipoDato(p).rot + '</dt><dd>' + esc(p.talla) + '</dd>' : '') + (p.publico ? '<dt>Para</dt><dd>' + esc(p.publico) + '</dd>' : '') + (p.descripcion ? '<dt>Detalle</dt><dd>' + esc(p.descripcion) + '</dd>' : '') +
