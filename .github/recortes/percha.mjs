@@ -13,7 +13,7 @@ const leer = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch
 
 export function pendientes(j, L, S, NO) {
   const calzado = new Set(j.calzado || []), out = [];
-  for (const id of new Set(j.recortar || [])) if (L[id] && !calzado.has(id) && (!S[id] || S[id].v !== L[id] || S[id].no !== !!NO[id])) out.push(id);
+  for (const id of new Set(j.recortar || [])) if (L[id] && !calzado.has(id) && (!S[id] || S[id].v !== L[id] || S[id].no !== !!NO[id] || (!NO[id] && (S[id].ver || 1) !== VERSION))) out.push(id);
   return out;
 }
 
@@ -25,6 +25,7 @@ function dist(m, W, H) {   // distancia (chamfer 3-4) de cada píxel con m=1 al 
 }
 
 /** Devuelve el webp sin percha, o null si no hay nada que quitar. */
+export const VERSION = 4;   // sube si cambia cómo se quita la percha (se rehacen las automáticas)
 export async function sinPercha(seg, sharp, buf, tmp) {
   const { data, info } = await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); const W = info.width, H = info.height, N = W * H;
   fs.writeFileSync(tmp, await sharp(buf).flatten({ background: '#ffffff' }).png().toBuffer());
@@ -33,8 +34,18 @@ export async function sinPercha(seg, sharp, buf, tmp) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const j = Math.min(MH - 1, (y * MH / H) | 0) * MW + Math.min(MW - 1, (x * MW / W) | 0); noRopa[y * W + x] = ropa.some(z => z.mask.data[j] > 127) ? 0 : 1; }
   const lejos = dist(noRopa, W, H);   // lo lejos que está cada píxel de la prenda
   let y0 = H, y1 = 0, area = 0; for (let i = 0; i < N; i++) if (data[i * 4 + 3] > 40) { const y = (i / W) | 0; y0 = Math.min(y0, y); y1 = Math.max(y1, y); area++; }
+  // solo lo que sobresale POR ENCIMA de la prenda (por columnas): lo que se ve de la percha dentro del cuello se queda (3-dic, Dilan: se comía la prenda y quedaba artificial)
+  // la prenda = la mancha de ropa más grande (el modelo marca a veces trocitos de la percha como ropa)
+  const R0 = new Uint8Array(MW * MH); for (let j = 0; j < MW * MH; j++) R0[j] = ropa.some(z => z.mask.data[j] > 127) ? 1 : 0;
+  const et = new Int32Array(MW * MH).fill(-1), tm = []; for (let s0 = 0; s0 < MW * MH; s0++) { if (!R0[s0] || et[s0] >= 0) continue; const k = tm.length; let n = 0; const st = [s0]; et[s0] = k;
+    while (st.length) { const j = st.pop(); n++; const x = j % MW, y = (j / MW) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= MW || Y >= MH) continue; const q = Y * MW + X; if (R0[q] && et[q] < 0) { et[q] = k; st.push(q); } } } tm.push(n); }
+  const gr = tm.indexOf(Math.max(...tm)), cimaM = new Int32Array(MW).fill(MH); for (let x = 0; x < MW; x++) for (let y = 0; y < MH; y++) if (et[y * MW + x] === gr) { cimaM[x] = y; break; }
+  const cima = new Int32Array(W); for (let x = 0; x < W; x++) { const c = cimaM[Math.min(MW - 1, (x * MW / W) | 0)]; cima[x] = c >= MH ? H : Math.round(c * H / MH); }
+  // y por los lados: lo que asoma fuera del ancho de la prenda en esa altura (las puntas de la percha más allá de los tirantes)
+  const izq = new Int32Array(H).fill(W), der = new Int32Array(H).fill(-1);
+  for (let y = 0; y < H; y++) { const fy = Math.min(MH - 1, (y * MH / H) | 0); for (let X = 0; X < MW; X++) if (et[fy * MW + X] === gr) { izq[y] = Math.min(izq[y], Math.floor(X * W / MW)); der[y] = Math.max(der[y], Math.ceil((X + 1) * W / MW)); } }
   const marg = W * 0.018, lim = y0 + (y1 - y0) * 0.45; let quit = 0;
-  for (let i = 0; i < N; i++) { if ((i / W | 0) > lim || data[i * 4 + 3] <= 10) continue; if (lejos[i] > marg) { quit++; data[i * 4 + 3] = 0; } else if (lejos[i] > marg - 4) data[i * 4 + 3] = Math.round(data[i * 4 + 3] * (marg - lejos[i]) / 4); }
+  for (let i = 0; i < N; i++) { if ((i / W | 0) > lim || data[i * 4 + 3] <= 10) continue; { const x = i % W, y = (i / W) | 0, fuera = x < izq[y] - marg * 0.5 || x > der[y] + marg * 0.5; if (y >= cima[x] - marg && !fuera) continue; } if (lejos[i] > marg) { quit++; data[i * 4 + 3] = 0; } else if (lejos[i] > marg - 4) data[i * 4 + 3] = Math.round(data[i * 4 + 3] * (marg - lejos[i]) / 4); }
   // trozos sueltos de percha: fuera todo lo que no esté unido a la prenda
   const m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = data[i * 4 + 3] > 40 ? 1 : 0; const lab = new Int32Array(N).fill(-1), tam = [];
   for (let s0 = 0; s0 < N; s0++) { if (!m[s0] || lab[s0] >= 0) continue; const k = tam.length; let n = 0; const st = [s0]; lab[s0] = k;
@@ -79,7 +90,7 @@ if (A === '--pendientes') {
     const mf = A + '/sinpercha/mascara/' + id + '.png';
     const b = NO[id] ? (fs.existsSync(mf) ? await conMascara(sharp, fs.readFileSync(f), fs.readFileSync(mf)) : null) : await sinPercha(seg, sharp, fs.readFileSync(f), tmp);
     if (b) fs.writeFileSync(o, b); else if (fs.existsSync(o)) fs.unlinkSync(o);
-    S[id] = { v: L[id], hay: !!b, no: !!NO[id] }; console.log(id, b ? 'sin percha' : 'igual');
+    S[id] = { v: L[id], hay: !!b, no: !!NO[id], ver: VERSION }; console.log(id, b ? 'sin percha' : 'igual');
   }
   if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
   fs.writeFileSync(A + '/sinpercha/lista.json', JSON.stringify(S));
