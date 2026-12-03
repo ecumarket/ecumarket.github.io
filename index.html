@@ -70,6 +70,7 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 .p .img.nofoto{display:flex;align-items:center;justify-content:center}
 .p .img.nofoto::after{content:'Foto no disponible';font-size:12px;color:var(--suave)}
 .p .res{position:absolute;top:10px;right:10px;background:#fff;color:var(--negro);border-radius:999px;padding:4px 10px;font-weight:700;font-size:11px}
+.p .res.cam{background:var(--negro);color:#fff}
 .p .inf{padding:10px 12px 13px}
 .fila{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .m{font-style:italic;font-weight:900;font-size:17px;text-transform:uppercase;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -164,7 +165,7 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 <script>
 /* Datos: los lee del catálogo de Google (Apps Script) en formato JSON. Solo datos públicos. */
 var FUENTE = 'https://script.google.com/macros/s/AKfycbynX0uyyQP_IRfgeq2PDNimsdVhW-XDuew0iCyHbbAQEdwbvOJdPtTXObQja99QAfIvLw/exec?formato=json';
-var C = null, F = { grupo: '', talla: '', publico: '' };
+var C = null, F = { grupo: '', talla: '', publico: '', cam: false };
 var WA = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg>';
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -216,7 +217,7 @@ function wa(texto) { return 'https://wa.me/' + C.whatsapp + '?text=' + encodeURI
 
 /* Cada filtro solo ofrece opciones con prendas, teniendo en cuenta los otros filtros. */
 function cumple(p, salvo) {
-  return (salvo === 'grupo' || !F.grupo || p.grupo === F.grupo) && (salvo === 'talla' || !F.talla || p.talla === F.talla) && (salvo === 'publico' || !F.publico || p.publico === F.publico);
+  return (salvo === 'grupo' || !F.grupo || p.grupo === F.grupo) && (salvo === 'talla' || !F.talla || p.talla === F.talla) && (salvo === 'publico' || !F.publico || p.publico === F.publico) && (salvo === 'cam' || !F.cam || p.camino);
 }
 function cuenta(campo) {
   var n = {}; C.items.forEach(function (p) { if (p[campo] && cumple(p, campo)) n[p[campo]] = (n[p[campo]] || 0) + 1; });
@@ -238,12 +239,13 @@ function rotuloTalla() {
   var k = Object.keys(r);
   return k.length === 1 ? k[0] : 'Talla / nº';
 }
-function hayFiltro() { return !!(F.grupo || F.talla || F.publico); }
-function quitarFiltros() { F = { grupo: '', talla: '', publico: '' }; pintar(); }
+function hayFiltro() { return !!(F.grupo || F.talla || F.publico || F.cam); }
+function quitarFiltros() { F = { grupo: '', talla: '', publico: '', cam: false }; pintar(); }
 function pintarFiltros() {
   var g = cuenta('grupo'), total = C.items.filter(function (p) { return cumple(p, 'grupo'); }).length;
   var h = '<button class="chip' + (!F.grupo ? ' on' : '') + '" onclick="F.grupo=\'\';pintar()">Todo</button>';
   Object.keys(g).sort().forEach(function (x) { h += '<button class="chip' + (F.grupo === x ? ' on' : '') + '" data-g="' + esc(x) + '" onclick="F.grupo=this.dataset.g;pintar()">' + esc(x) + '</button>'; });
+  if (C.items.some(function (p) { return p.camino; })) h += '<button class="chip' + (F.cam ? ' on' : '') + '" onclick="F.cam=!F.cam;pintar()">En camino</button>';
   h += desplegable('talla', rotuloTalla(), ordenTalla) + desplegable('publico', 'Para quién');
   $('filtros').innerHTML = h;
 }
@@ -251,13 +253,14 @@ function pintar() {
   pintarFiltros();
   var l = C.items.filter(function (p) { return cumple(p, ''); });
   // «Quitar filtros» en la línea del recuento, a la derecha: siempre a la vista (la fila de filtros se desplaza en el móvil)
-  $('cuenta').innerHTML = '<span>' + l.length + (l.length === 1 ? ' prenda' : ' prendas') + (hayFiltro() ? ' con estos filtros' : ' disponibles') + '</span>' +
+  var nc = l.filter(function (p) { return p.camino; }).length, nd = l.length - nc;
+  $('cuenta').innerHTML = '<span>' + (hayFiltro() ? l.length + (l.length === 1 ? ' prenda' : ' prendas') + ' con estos filtros' : nd + (nd === 1 ? ' prenda disponible' : ' prendas disponibles') + (nc ? ' · ' + nc + ' en camino' : '')) + '</span>' +
     (hayFiltro() ? '<button class="chip quitar" onclick="quitarFiltros()">Quitar filtros ✕</button>' : '');
   $('rej').innerHTML = l.length ? l.map(function (p) {
     var i = C.items.indexOf(p), si = SEL.indexOf(p.id) >= 0;
     return '<div class="pw' + (si ? ' elegida' : '') + '"><button class="p" onclick="ver(' + i + ')" aria-label="' + esc(nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.precio != null ? ', ' + precio(p.precio) : '')) + '">' +
       tarjetaFoto(p) +
-      (p.reservada ? '<span class="res">Reservada</span>' : '') +
+      (p.reservada ? '<span class="res">Reservada</span>' : p.camino ? '<span class="res cam">En camino</span>' : '') +
       '<div class="inf"><span class="m" style="display:block">' + esc(nombre(p)) + '</span><div class="fila2">' +
       (p.precio != null ? '<span class="pr">' + precioHtml(p.precio) + '</span>' : '<span class="pr preg">Pregunta el precio</span>') +
       (p.talla ? tallaHtml(p) : '') + '</div></div></button>' +
@@ -277,7 +280,7 @@ function elegir(i) {
   if ($('velo').classList.contains('on')) ver(i);
 }
 function vaciarPedido() { SEL = []; guardarPedido(); pintar(); }
-function lineaPrenda(p) { return p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.precio != null ? ', ' + precio(p.precio) : '') + ')'; }
+function lineaPrenda(p) { return p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.precio != null ? ', ' + precio(p.precio) : '') + (p.camino ? ', en camino' : '') + ')'; }
 function mensajePedido(ps) {
   if (ps.length === 1) return 'Hola! Vengo del catálogo de CALIDAD 593 y me interesa la prenda ' + lineaPrenda(ps[0]) + '. ¿Sigue disponible?';
   return 'Hola! Vengo del catálogo de CALIDAD 593 y me interesan estas prendas:\n' + ps.map(function (p) { return '• ' + lineaPrenda(p); }).join('\n') + '\n¿Siguen disponibles?';
@@ -299,12 +302,12 @@ function pintarPedido() {
 }
 function ver(i) {
   var p = C.items[i];
-  var msg = 'Hola! Me interesa ' + p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + ')' + (p.precio == null ? '. ¿Qué precio tiene?' : '.');
+  var msg = 'Hola! Me interesa ' + p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.camino ? ', en camino' : '') + ')' + (p.precio == null ? '. ¿Qué precio tiene?' : '.');
   var h = '<button class="cerrar" onclick="cerrar()" aria-label="Cerrar">×</button>' + (p.foto ? imgFoto(p, 1400) : '') +
     '<div class="c"><div class="fila"><span class="m">' + esc(nombre(p)) + '</span>' + (p.talla ? '<span class="tl">' + esc(pastilla(p)) + '</span>' : '') + '</div>' +
     (p.precio != null ? '<span class="pr">' + precioHtml(p.precio) + '</span>' : '<span class="pr preg">Pregunta el precio</span>') +
     '<dl>' + (p.talla ? '<dt>' + tipoDato(p).rot + '</dt><dd>' + esc(p.talla) + '</dd>' : '') + (p.publico ? '<dt>Para</dt><dd>' + esc(p.publico) + '</dd>' : '') + (p.descripcion ? '<dt>Detalle</dt><dd>' + esc(p.descripcion) + '</dd>' : '') +
-    '<dt>Código de referencia</dt><dd>' + esc(p.id) + '</dd>' + (p.reservada ? '<dt>Estado</dt><dd>Reservada. Pregunta si se libera.</dd>' : '') + '</dl>' +
+    '<dt>Código de referencia</dt><dd>' + esc(p.id) + '</dd>' + (p.reservada ? '<dt>Estado</dt><dd>Reservada. Pregunta si se libera.</dd>' : p.camino ? '<dt>Estado</dt><dd>En camino. Llega pronto: resérvala ya.</dd>' : '') + '</dl>' +
     (C.whatsapp ? '<a class="wa" target="_blank" rel="noopener" href="' + esc(wa(msg)) + '">' + WA + (p.precio == null ? 'Preguntar el precio' : 'Me interesa') + '</a>' +
       '<button class="sec" onclick="elegir(' + i + ')">' + (SEL.indexOf(p.id) >= 0 ? 'En mi pedido ✓ · Quitar' : 'Añadir a mi pedido') + '</button>' : '') +
     '<a class="sec" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Mira esto: ' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + ' ' + enlace(p)) + '">Enviar a alguien</a>' +
