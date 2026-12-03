@@ -42,8 +42,25 @@ function desenfocar(P, w, h, s) {
   for (let k = 0; k < 3; k++) { pasa(P, t, true); pasa(t, P, false); }
 }
 
+/** Prenda lisa sin COLOR en la hoja (3-dic, Dilan: «las de un solo color, que se vean de un solo color aunque cambie la luz»):
+ *  negra, gris o blanca si apenas tiene color; si casi toda es de un mismo tono, ese tono medido en lo bien iluminado;
+ *  con rayas, estampados o varios colores, '' (no se toca). */
+export function liso(q) {
+  const px = []; for (let i = 0; i < q.length; i += 32) if (q[i + 3] > 200) { const r = q[i], g = q[i + 1], b = q[i + 2], M = Math.max(r, g, b), m = Math.min(r, g, b), c = M - m;
+    const h = !c ? 0 : M === r ? ((g - b) / c + 6) % 6 : M === g ? (b - r) / c + 2 : (r - g) / c + 4; px.push({ r, g, b, c, h: h * 60, l: luma(r, g, b) }); }
+  if (px.length < 200) return '';
+  const col = px.filter(p => p.c >= 22 && p.l > 35), fc = col.length / px.length;
+  const ls = px.map(p => p.l).sort((a, b) => a - b), lmed = ls[Math.floor(ls.length / 2)];
+  if (fc < 0.12) return lmed > 185 ? 'blanco' : lmed < 80 ? 'negro' : '';   // casi sin color (los grises medios se dejan)
+  if (fc < 0.7) return '';   // parte con color y parte sin: varios colores
+  const bins = new Array(12).fill(0); col.forEach(p => bins[Math.round(p.h / 30) % 12]++);
+  const cen = bins.indexOf(Math.max(...bins)) * 30, d = p => { const x = Math.abs(p.h - cen) % 360; return Math.min(x, 360 - x); };
+  const mios = col.filter(p => d(p) <= 35); if (mios.length / col.length < 0.9) return '';   // otro tono con peso: rayas o estampado
+  mios.sort((a, b) => a.l - b.l); const t = mios.slice(Math.floor(mios.length * 0.5), Math.floor(mios.length * 0.9));
+  return '#' + ['r', 'g', 'b'].map(k => Math.round(t.reduce((a, p) => a + p[k], 0) / t.length).toString(16).padStart(2, '0')).join('');
+}
 export function corregir(q, W, H, color) {
-  color = normaColor(color);
+  color = normaColor(color); if (!color) color = liso(q);
   if (color === 'luz') { exponer(q); const lut = []; for (let u = 0; u < 256; u++) lut[u] = Math.round(255 * Math.pow(u / 255, 0.84)); for (let z = 0; z < q.length; z += 4) if (q[z + 3]) { q[z] = lut[q[z]]; q[z + 1] = lut[q[z + 1]]; q[z + 2] = lut[q[z + 2]]; } return 'luz'; }   // y un poco más de luz en los medios (P6-03 se veía oscura)   // calzado sin COLOR: solo la exposición (como hacían antes las stories), el color no se toca
   const hex = /^#[0-9a-f]{6}$/.test(color) ? [1, 3, 5].map(i => parseInt(color.substr(i, 2), 16)) : null;
   const blanca = color === 'blanco', neutro = NEUTROS.includes(color), tonoReal = hex || COLORES[color];
