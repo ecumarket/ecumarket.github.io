@@ -42,8 +42,10 @@ button,select{font:inherit;color:inherit}
 .chip{flex:none;border:1.5px solid var(--negro);background:transparent;color:var(--negro);border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer;min-height:38px}
 .chip.on{background:var(--negro);color:#fff}
 select.chip{appearance:none;-webkit-appearance:none;padding-right:28px;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%232B2A28'/%3E%3C/svg%3E") no-repeat right 12px center}
-select.chip.on{background-color:var(--negro);color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='white'/%3E%3C/svg%3E")}
+select.chip.on{background-color:var(--negro);color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='white'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
 .chip.quitar{border-style:dashed}
+.cuenta{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px}
+.cuenta .chip.quitar{border-style:solid;background:var(--negro);color:#fff;padding:7px 14px;min-height:36px}
 .cuenta{padding:0 16px 10px;font-size:13px;color:var(--suave)}
 /* rejilla */
 .rej{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:4px 16px 120px}
@@ -216,13 +218,14 @@ function pintarFiltros() {
   var h = '<button class="chip' + (!F.grupo ? ' on' : '') + '" onclick="F.grupo=\'\';pintar()">Todo</button>';
   Object.keys(g).sort().forEach(function (x) { h += '<button class="chip' + (F.grupo === x ? ' on' : '') + '" data-g="' + esc(x) + '" onclick="F.grupo=this.dataset.g;pintar()">' + esc(x) + '</button>'; });
   h += desplegable('talla', rotuloTalla(), ordenTalla) + desplegable('publico', 'Para quién');
-  if (hayFiltro()) h += '<button class="chip quitar" onclick="quitarFiltros()">Quitar filtros ✕</button>';
   $('filtros').innerHTML = h;
 }
 function pintar() {
   pintarFiltros();
   var l = C.items.filter(function (p) { return cumple(p, ''); });
-  $('cuenta').textContent = l.length + (l.length === 1 ? ' prenda' : ' prendas') + (hayFiltro() ? ' con estos filtros' : ' disponibles');
+  // «Quitar filtros» en la línea del recuento, a la derecha: siempre a la vista (la fila de filtros se desplaza en el móvil)
+  $('cuenta').innerHTML = '<span>' + l.length + (l.length === 1 ? ' prenda' : ' prendas') + (hayFiltro() ? ' con estos filtros' : ' disponibles') + '</span>' +
+    (hayFiltro() ? '<button class="chip quitar" onclick="quitarFiltros()">Quitar filtros ✕</button>' : '');
   $('rej').innerHTML = l.length ? l.map(function (p) {
     var i = C.items.indexOf(p);
     return '<button class="p" onclick="ver(' + i + ')" aria-label="' + esc(nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.precio != null ? ', ' + precio(p.precio) : '')) + '">' +

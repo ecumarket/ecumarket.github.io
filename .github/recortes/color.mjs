@@ -23,6 +23,8 @@ export const COLORES = { 'celeste': [146, 157, 195], 'azul': [72, 104, 172], 'az
 export const NEUTROS = ['blanco', 'gris', 'negro'];
 export const normaColor = c => String(c || '').trim().toLowerCase().replace(/marron/, 'marrón');
 
+export const VERSION = 2;   // súbela al cambiar cómo se corrige: la web rehace todos los recortes
+const SOMBRA = 0.35;   // parte de la luz de la foto que se conserva con un tono exacto (0 = plano, 1 = sin igualar)
 const luma = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
 const tono = (r, g, b) => { const M = Math.max(r, g, b), m = Math.min(r, g, b); if (M - m < 6) return -1; const h = M === r ? 60 * (((g - b) / (M - m)) % 6) : M === g ? 60 * ((b - r) / (M - m) + 2) : 60 * ((r - g) / (M - m) + 4); return (h + 360) % 360; };
 
@@ -41,7 +43,9 @@ function desenfocar(P, w, h, s) {
 }
 
 export function corregir(q, W, H, color) {
-  color = normaColor(color); const hex = /^#[0-9a-f]{6}$/.test(color) ? [1, 3, 5].map(i => parseInt(color.substr(i, 2), 16)) : null;
+  color = normaColor(color);
+  if (color === 'luz') { exponer(q); const lut = []; for (let u = 0; u < 256; u++) lut[u] = Math.round(255 * Math.pow(u / 255, 0.84)); for (let z = 0; z < q.length; z += 4) if (q[z + 3]) { q[z] = lut[q[z]]; q[z + 1] = lut[q[z + 1]]; q[z + 2] = lut[q[z + 2]]; } return 'luz'; }   // y un poco más de luz en los medios (P6-03 se veía oscura)   // calzado sin COLOR: solo la exposición (como hacían antes las stories), el color no se toca
+  const hex = /^#[0-9a-f]{6}$/.test(color) ? [1, 3, 5].map(i => parseInt(color.substr(i, 2), 16)) : null;
   const blanca = color === 'blanco', neutro = NEUTROS.includes(color), tonoReal = hex || COLORES[color];
   const k = Math.min(1, 220 / Math.max(W, H)), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
   // pequeña (media por zonas), sin las partes muy oscuras (letras, estampados): así no salen halos
@@ -95,15 +99,22 @@ export function corregir(q, W, H, color) {
   for (let p = 0, n = 0; p < q.length; p += 4, n++) {
     if (!q[p + 3]) continue; const o = 3 * n;
     if (modo === 'varios') { const mm = Math.max(0.8, Math.min(1.35, Math.pow(T90 / Math.max(20, luma(B[o], B[o + 1], B[o + 2])), 0.7))); for (let c = 0; c < 3; c++) q[p + c] = Math.min(255, q[p + c] * mm); }
-    else for (let c = 0; c < 3; c++) q[p + c] = Math.min(255, q[p + c] * Math.max(0.6, Math.min(tope, ref[c] / Math.max(20, B[o + c]))));   // con tope: lo oscuro de verdad no se vuelve gris
+    else {
+      // con tono exacto (3-dic, «se ve artificial»): el color se iguala del todo, pero se conserva un poco de la luz de la foto
+      // (SOMBRA) y los claros se suavizan en vez de quemarse, para que no quede plano
+      const sb = hex ? Math.pow(Math.max(20, luma(B[o], B[o + 1], B[o + 2])) / Math.max(20, luma(...ref)), SOMBRA) : 1;
+      for (let c = 0; c < 3; c++) { let v = q[p + c] * Math.max(0.6, Math.min(tope, ref[c] / Math.max(20, B[o + c]))) * sb; if (hex && v > 205) v = 205 + 50 * (1 - Math.exp(-(v - 205) / 50)); q[p + c] = Math.min(255, v); }   // con tope: lo oscuro de verdad no se vuelve gris
+    }
   }
-  if (modo !== 'color' && (!neutro || blanca)) {   // exposición (no en lo que se sabe gris o negro): las blancas que salen grises, cerca del blanco; las grises de verdad, poco
-    const mx = []; for (let j = 0; j < q.length; j += 64) if (q[j + 3] > 200) mx.push(Math.max(q[j], q[j + 1], q[j + 2])); mx.sort((a, b) => a - b);
-    const c95 = mx[Math.floor(mx.length * 0.95)] || 230;
-    const g = c95 > 180 ? Math.max(1, Math.min(1.45, 246 / c95)) : c95 > 150 ? Math.max(1, Math.min(1.1, 246 / c95)) : Math.max(1, Math.min(1.08, 200 / c95)), gam = c95 > 180 ? 0.86 : 1;
-    if (g > 1.01 || gam < 1) { const lut = []; for (let u = 0; u < 256; u++) lut[u] = Math.round(255 * Math.pow(Math.min(1, u * g / 255), gam)); for (let z = 0; z < q.length; z += 4) { q[z] = lut[q[z]]; q[z + 1] = lut[q[z + 1]]; q[z + 2] = lut[q[z + 2]]; } }
-  }
+  if (modo !== 'color' && (!neutro || blanca)) exponer(q);   // exposición (no en lo que se sabe gris o negro)
   return modo;
+}
+// exposición: las blancas que salen grises, cerca del blanco; las grises de verdad, poco; lo oscuro de verdad apenas se toca
+function exponer(q) {
+  const mx = []; for (let j = 0; j < q.length; j += 64) if (q[j + 3] > 200) mx.push(Math.max(q[j], q[j + 1], q[j + 2])); mx.sort((a, b) => a - b);
+  const c95 = mx[Math.floor(mx.length * 0.95)] || 230;
+  const g = c95 > 180 ? Math.max(1, Math.min(1.45, 246 / c95)) : c95 > 150 ? Math.max(1, Math.min(1.1, 246 / c95)) : Math.max(1, Math.min(1.08, 200 / c95)), gam = c95 > 180 ? 0.86 : 1;
+  if (g > 1.01 || gam < 1) { const lut = []; for (let u = 0; u < 256; u++) lut[u] = Math.round(255 * Math.pow(Math.min(1, u * g / 255), gam)); for (let z = 0; z < q.length; z += 4) { q[z] = lut[q[z]]; q[z + 1] = lut[q[z + 1]]; q[z + 2] = lut[q[z + 2]]; } }
 }
 
 async function corregirArchivo(ent, color) {
@@ -112,13 +123,14 @@ async function corregirArchivo(ent, color) {
   return { modo, img: sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }) };
 }
 
-// qué hay que (re)hacer: ropa sin corregir, o prenda cuyo COLOR ha cambiado; el calzado solo si tiene COLOR
+// qué hay que (re)hacer: recorte nuevo, COLOR cambiado o corrector nuevo (VERSION); el calzado sin COLOR, solo la luz
 export function pendientes(j, L, C) {
   const calzado = new Set(j.calzado || []), colores = j.colores || {}, out = [];
   for (const id of new Set(j.recortar || [])) {
     if (!L[id]) continue;
-    const col = normaColor(colores[id]); if (calzado.has(id) && !col) { if (C[id]) out.push([id, null]); continue; }   // calzado sin color: tal cual (vuelve al crudo si se quitó)
-    if (!C[id] || C[id].v !== L[id] || C[id].color !== col) out.push([id, col]);
+    const col = normaColor(colores[id]); const cc = calzado.has(id) && !col ? 'luz' : col;   // calzado sin color: solo exposición
+    if (!C[id] || C[id].v !== L[id] || C[id].color !== cc || C[id].ver !== VERSION) out.push([id, cc]);
+    continue;
   }
   return out;
 }
@@ -145,7 +157,7 @@ else if (A) {
     if (!fs.existsSync(cr) || !C[id] || C[id].v !== L[id]) fs.copyFileSync(f, cr);
     if (col === null) { fs.copyFileSync(cr, f); delete C[id]; }
     else { const x = await corregirArchivo(cr, col); fs.writeFileSync(f, await x.img.webp({ quality: 84, alphaQuality: 92 }).toBuffer()); console.log(id, col || 'auto', x.modo); }
-    L[id] = Date.now().toString(36) + n; if (col !== null) C[id] = { v: L[id], color: col }; n++;
+    L[id] = Date.now().toString(36) + n; if (col !== null) C[id] = { v: L[id], color: col, ver: VERSION }; n++;
   }
   fs.writeFileSync(A + '/lista.json', JSON.stringify(L)); fs.writeFileSync(A + '/color.json', JSON.stringify(C));
   console.log(n + ' recortes corregidos');
