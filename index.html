@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#EFEFEE">
-<title>ECU MARKET · 100% originales</title>
+<title>CALIDAD 593 · 100% originales</title>
 <meta name="description" content="Ropa y zapatillas 100% originales. Mira lo que hay ahora y pídelo por WhatsApp.">
-<meta property="og:title" content="ECU MARKET · 100% originales">
+<meta property="og:title" content="CALIDAD 593 · 100% originales">
 <meta property="og:description" content="Mira lo que hay ahora y pídelo por WhatsApp.">
 <meta property="og:image" content="https://ecumarket.github.io/iconos/web-512.png">
 <link rel="icon" type="image/png" sizes="32x32" href="iconos/web-32.png">
@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="256x256" href="iconos/web-favicon-256.png">
 <link rel="apple-touch-icon" href="iconos/web-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="apple-mobile-web-app-title" content="ECU MARKET">
+<meta name="apple-mobile-web-app-title" content="CALIDAD 593">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,500;0,600;0,700;0,800;0,900;1,900&family=Spectral:ital,wght@1,300&display=swap" rel="stylesheet">
@@ -32,7 +32,8 @@ button,select{font:inherit;color:inherit}
 html,body{overflow-x:clip}
 .cab{position:relative;height:220px;margin-bottom:16px}
 /* el negro ocupa la izquierda de arriba abajo, desde el borde de la pantalla, con un filo marrón */
-.cab .fn{position:absolute;top:0;bottom:0;left:calc(50% - 50vw);width:calc(50vw - 50% + 58%);background:var(--negro);box-shadow:7px 0 0 var(--talla)}
+.cab .fn{position:absolute;top:0;bottom:0;left:calc(50% - 50vw);width:calc(50vw - 50% + 58%);background:var(--negro)}
+.cab .fn::after{content:'';position:absolute;top:0;bottom:0;right:-7px;width:7px;background:linear-gradient(#D4A62A 0 50%,#25407A 50% 75%,#A3282E 75%)}   /* filo con los colores de Ecuador, apagados (CALIDAD 593, 3-dic) */
 .marca{position:absolute;left:20px;top:50%;transform:translateY(-50%);color:#fff;margin:0}
 .marca b{display:block;font-style:italic;font-weight:900;font-size:46px;letter-spacing:-2.2px;line-height:.95}
 .marca span{display:block;margin-top:14px;color:#C9A27A;font-weight:800;font-size:13px;letter-spacing:3.2px;text-transform:uppercase}
@@ -145,7 +146,7 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 <div class="envoltura">
 <header class="cab">
   <div class="fn" aria-hidden="true"></div>
-  <h1 class="marca"><b>ECU<br>MARKET</b><span>100% originales</span></h1>
+  <h1 class="marca"><b>CALIDAD<br>593</b><span>100% originales</span></h1>
   <div class="frase">Pensado<br>para durar,<br>diseñado<br>para destacar.</div>
 </header>
 <nav class="filtros" id="filtros" aria-label="Filtros"></nav>
@@ -273,8 +274,8 @@ function elegir(i) {
 function vaciarPedido() { SEL = []; guardarPedido(); pintar(); }
 function lineaPrenda(p) { return p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.precio != null ? ', ' + precio(p.precio) : '') + ')'; }
 function mensajePedido(ps) {
-  if (ps.length === 1) return 'Hola! Vengo del catálogo de ECU MARKET y me interesa la prenda ' + lineaPrenda(ps[0]) + '. ¿Sigue disponible?';
-  return 'Hola! Vengo del catálogo de ECU MARKET y me interesan estas prendas:\n' + ps.map(function (p) { return '• ' + lineaPrenda(p); }).join('\n') + '\n¿Siguen disponibles?';
+  if (ps.length === 1) return 'Hola! Vengo del catálogo de CALIDAD 593 y me interesa la prenda ' + lineaPrenda(ps[0]) + '. ¿Sigue disponible?';
+  return 'Hola! Vengo del catálogo de CALIDAD 593 y me interesan estas prendas:\n' + ps.map(function (p) { return '• ' + lineaPrenda(p); }).join('\n') + '\n¿Siguen disponibles?';
 }
 function pintarPedido() {
   if (!C || !C.whatsapp) return;
