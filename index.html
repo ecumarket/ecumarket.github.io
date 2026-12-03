@@ -49,6 +49,7 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 .cuenta{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px}
 .cuenta .chip.quitar{border-style:solid;background:var(--negro);color:#fff;padding:7px 14px;min-height:36px}
 .cuenta{padding:0 16px 10px;font-size:13px;color:var(--suave)}
+.ya-no{margin:0 16px 12px;padding:12px 16px;border-radius:14px;background:var(--negro);color:#fff;font-size:15px}
 /* rejilla */
 .rej{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:4px 16px 120px}
 @media (min-width:640px){.rej{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -124,6 +125,10 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
   .rej{gap:10px;padding:4px 12px 110px}.filtros{padding:0 12px 12px}.cuenta{padding:0 12px 8px}
   .p{border-radius:16px}.p .img.rec{padding:10% 10% 12%}.p .inf{padding:8px 10px 11px}.m{font-size:15px}.p .inf .tl{font-size:17px}.pr{font-size:18px}
 }
+/* móviles antiguos (iOS 15 o menos: iPhone 6s, 7, SE de 1.ª): sin aspect-ratio ni container queries, la foto se coloca a mano (auditoría 3-dic) */
+@supports not (aspect-ratio:1/1){.p .img{height:0;padding-bottom:125%}.p .img>img{position:absolute;top:0;left:0}.p .img.rec,.p .img.rec[class]{height:0;padding:0 0 100%}}
+@supports not (container-type:size){.p .img.rec{display:block}.p .img.rec .obj{position:absolute;top:11%;left:11%;right:11%;bottom:13%;display:flex;align-items:center;justify-content:center}.p .img.rec img{max-width:100%;max-height:100%}}
+@media (max-width:380px){.marca{left:14px}.marca b{font-size:33px;letter-spacing:-1.5px}.marca span{margin-top:10px;font-size:10px;letter-spacing:2px}.frase{font-size:17px;right:12px}}   /* móviles de 320 px (iPhone SE): CALIDAD no cabía en el bloque negro (auditoría 3-dic) */
 /* ordenador: se usa todo el ancho; las columnas salen solas según el ancho y el zoom */
 @media (min-width:900px){
   .envoltura{max-width:min(1680px,100%);padding:0 24px}
@@ -157,7 +162,7 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 <div class="pie" id="pie" hidden><a class="wa" id="waPie" target="_blank" rel="noopener"></a></div>
 <div class="velo" id="velo"><div class="det" id="det" role="dialog" aria-modal="true" aria-label="Prenda"></div></div>
 <script>
-/* Datos: los lee del catálogo de Google (Apps Script) en formato JSON. Solo datos públicos: nunca costes ni clientes. */
+/* Datos: los lee del catálogo de Google (Apps Script) en formato JSON. Solo datos públicos. */
 var FUENTE = 'https://script.google.com/macros/s/AKfycbynX0uyyQP_IRfgeq2PDNimsdVhW-XDuew0iCyHbbAQEdwbvOJdPtTXObQja99QAfIvLw/exec?formato=json';
 var C = null, F = { grupo: '', talla: '', publico: '' };
 var WA = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg>';
@@ -356,7 +361,8 @@ function arrancar(d) {
   $('firma').hidden = false;
   pintar();
   var q = new URLSearchParams(location.search).get('p');
-  if (q) { var i = C.items.map(function (p) { return p.id; }).indexOf(q); if (i >= 0) ver(i); }
+  if (q) { var i = C.items.map(function (p) { return p.id; }).indexOf(q); var ya = document.getElementById('yaNo'); if (i >= 0) { if (ya) ya.parentNode.removeChild(ya); ver(i); }
+    else if (!ya) { ya = document.createElement('p'); ya.id = 'yaNo'; ya.className = 'ya-no'; ya.textContent = 'Esa prenda ya no está disponible. Mira lo que hay ahora.'; $('cuenta').parentNode.insertBefore(ya, $('cuenta')); } }   // enlace de una prenda vendida (auditoría 3-dic)
 }
 function cargar() {
   // copia de la última carga para que se vea al instante; luego se actualiza
