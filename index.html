@@ -29,13 +29,14 @@ button,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--talla);outline-offset:2px}
 .envoltura{max-width:760px;margin:0 auto}
 /* cabecera */
-.cab{position:relative;height:232px;overflow:hidden;margin-bottom:14px}
-.marca{position:absolute;left:16px;top:24px;color:#fff;margin:0;background:var(--negro);border-radius:4px;padding:16px 22px 18px 18px;box-shadow:0 14px 30px rgba(43,42,40,.18)}
-.marca b{display:block;font-style:italic;font-weight:900;font-size:44px;letter-spacing:-2.2px;line-height:.95}
-.marca span{display:block;margin-top:12px;font-weight:500;font-size:11px;letter-spacing:4px;opacity:.9}
-.frase{position:absolute;right:16px;top:34px;text-align:right;font-family:Spectral,Georgia,serif;font-style:italic;font-weight:300;font-size:27px;line-height:1.08}
-.frase i{display:block;width:96px;height:3px;background:var(--negro);margin:10px 0 0 auto;border-radius:3px}
-.orig{position:absolute;right:16px;top:132px;background:var(--negro);color:#fff;border-radius:999px;padding:9px 16px;font-weight:700;font-size:13px}
+html,body{overflow-x:clip}
+.cab{position:relative;height:220px;margin-bottom:16px}
+/* el negro ocupa la izquierda de arriba abajo, desde el borde de la pantalla, con un filo marrón */
+.cab .fn{position:absolute;top:0;bottom:0;left:calc(50% - 50vw);width:calc(50vw - 50% + 58%);background:var(--negro);box-shadow:7px 0 0 var(--talla)}
+.marca{position:absolute;left:20px;top:50%;transform:translateY(-50%);color:#fff;margin:0}
+.marca b{display:block;font-style:italic;font-weight:900;font-size:46px;letter-spacing:-2.2px;line-height:.95}
+.marca span{display:block;margin-top:14px;color:#C9A27A;font-weight:800;font-size:13px;letter-spacing:3.2px;text-transform:uppercase}
+.frase{position:absolute;right:16px;top:50%;transform:translateY(-50%);text-align:right;font-family:Spectral,Georgia,serif;font-style:italic;font-weight:300;font-size:24px;line-height:1.12}
 /* filtros */
 .filtros{display:flex;gap:8px;overflow-x:auto;padding:0 16px 14px;scrollbar-width:none}
 .filtros::-webkit-scrollbar{display:none}
@@ -54,7 +55,10 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 .p .img{aspect-ratio:4/5;background:var(--claro) center/cover no-repeat;position:relative}
 .p .img img{width:100%;height:100%;object-fit:cover;display:block}
 .p .img.rec{aspect-ratio:1/1;background:none;padding:14px}
-.p .img.rec img{object-fit:contain;filter:drop-shadow(3px 9px 9px rgba(60,45,30,.3))}
+.p .img.rec{container-type:size;display:flex;align-items:center;justify-content:center;padding:11% 11% 13%}
+.p .img.rec .obj{position:relative;display:inline-flex;line-height:0;isolation:isolate}
+.p .img.rec img{width:auto;height:auto;max-width:100cqw;max-height:100cqh;object-fit:contain}
+.p .img.rec .obj::after{content:'';position:absolute;z-index:-1;left:2%;right:2%;bottom:-6px;height:16px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.20),rgba(0,0,0,.07) 60%,rgba(0,0,0,0));filter:blur(1.5px)}
 .p .inf .pr{background:var(--negro);color:#fff;border-radius:7px;padding:5px 11px;font-weight:900}
 .p .inf .pr .mon{color:#fff;font-size:1em;font-weight:900;vertical-align:0;margin:0}.p .inf .pr .cts{opacity:1}
 .p .inf .pr.preg{background:none;color:var(--suave);padding:0;font-weight:600}
@@ -79,7 +83,7 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 @keyframes g{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.carga i{animation:none}}
 /* pie */
-.pie{position:fixed;left:0;right:0;bottom:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
+.pie{position:fixed;z-index:5;left:0;right:0;bottom:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
 .pie a{pointer-events:auto;max-width:728px;margin:0 auto}
 .wa{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--negro);color:#fff;border-radius:999px;padding:16px;font-weight:700;font-size:17px;text-decoration:none}
 /* pedido: el cliente marca prendas y el botón de abajo las pide todas juntas por WhatsApp */
@@ -115,14 +119,14 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 .firma{text-align:center;padding:10px 16px 130px;font-family:Spectral,Georgia,serif;font-style:italic;font-weight:300;font-size:22px}
 /* móvil pequeño: más sitio para las fotos */
 @media (max-width:420px){
-  .cab{height:206px}.marca{padding:14px 18px 16px 16px}.marca b{font-size:38px}.frase{font-size:23px;top:30px}.orig{top:118px}
+  .cab{height:200px}.marca b{font-size:42px}.marca span{font-size:12px;letter-spacing:2.6px}.frase{font-size:21px}
   .rej{gap:10px;padding:4px 12px 110px}.filtros{padding:0 12px 12px}.cuenta{padding:0 12px 8px}
-  .p{border-radius:16px}.p .img.rec{padding:8px}.p .inf{padding:8px 10px 11px}.m{font-size:15px}.p .inf .tl{font-size:17px}.pr{font-size:18px}
+  .p{border-radius:16px}.p .img.rec{padding:10% 10% 12%}.p .inf{padding:8px 10px 11px}.m{font-size:15px}.p .inf .tl{font-size:17px}.pr{font-size:18px}
 }
 /* ordenador: se usa todo el ancho; las columnas salen solas según el ancho y el zoom */
 @media (min-width:900px){
   .envoltura{max-width:min(1680px,100%);padding:0 24px}
-  .cab{height:250px}.marca b{font-size:52px}.frase{font-size:34px;right:24px}.orig{right:24px;top:150px;font-size:14px}
+  .cab{height:250px}.cab .fn{width:calc(50vw - 50% + 460px)}.marca b{font-size:58px}.marca span{font-size:15px}.frase{font-size:32px;right:24px}
   .filtros{flex-wrap:wrap;overflow:visible;padding:0 16px 16px}
   .rej{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;padding:4px 16px 120px}
   .p{transition:transform .15s,box-shadow .15s}.p:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(60,45,30,.16)}
@@ -140,9 +144,9 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 <body>
 <div class="envoltura">
 <header class="cab">
-  <h1 class="marca"><b>ECU<br>MARKET</b><span>ESTILO QUE<br>TE ACOMPAÑA</span></h1>
-  <div class="frase" aria-hidden="true">Estilo que<br>se nota<i></i></div>
-  <div class="orig">100% originales</div>
+  <div class="fn" aria-hidden="true"></div>
+  <h1 class="marca"><b>ECU<br>MARKET</b><span>100% originales</span></h1>
+  <div class="frase">Pensado<br>para durar,<br>diseñado<br>para destacar.</div>
 </header>
 <nav class="filtros" id="filtros" aria-label="Filtros"></nav>
 <div class="cuenta" id="cuenta" aria-live="polite"></div>
@@ -189,9 +193,9 @@ function idFoto(p) { var m = /[?&]id=([A-Za-z0-9_-]+)/.exec(p.foto || ""); retur
 function tarjetaFoto(p) {
   var id = idFoto(p); if (!p.foto) return '<div class="img"></div>';
   if (!REC[id]) return '<div class="img">' + imgFoto(p, 600, ' loading="lazy"') + '</div>';
-  return '<div class="img rec"><img src="recortes/' + esc(id) + '.webp?v=' + esc(REC[id]) + '" data-foto="' + esc(foto(p, 600)) + '" alt="" loading="lazy" onerror="sinRecorte(this)"></div>';
+  return '<div class="img rec"><span class="obj"><img src="recortes/' + esc(id) + '.webp?v=' + esc(REC[id]) + '" data-foto="' + esc(foto(p, 600)) + '" alt="" loading="lazy" onerror="sinRecorte(this)"></span></div>';
 }
-function sinRecorte(img) { img.parentNode.classList.remove('rec'); img.onerror = function () { sinFoto(img); }; img.src = img.getAttribute('data-foto'); }
+function sinRecorte(img) { var c = img.closest('.img'), o = c.querySelector('.obj'); if (o) { c.appendChild(img); o.remove(); } c.classList.remove('rec'); img.onerror = function () { sinFoto(img); }; img.src = img.getAttribute('data-foto'); }
 function tallaHtml(p) { var d = tipoDato(p), v = String(p.talla); return d.rot === 'Número' && !/^d/.test(v) ? '<span class="tl lar">' + esc(v) + '</span>' : '<span class="tl' + (v.length > 4 ? ' lar' : '') + '"><small>' + (d.rot === 'Número' ? 'Nº' : d.rot.toUpperCase()) + '</small>' + esc(v) + '</span>'; }
 function imgFoto(p, w, extra) { return '<img src="' + esc(foto(p, w)) + '" data-alt="' + esc(fotoDrive(p, w)) + '" alt="" onerror="sinFoto(this)"' + (extra || '') + '>'; }
 function sinFoto(img) {
