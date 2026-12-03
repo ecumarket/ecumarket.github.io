@@ -280,7 +280,7 @@ function elegir(i) {
   if ($('velo').classList.contains('on')) ver(i);
 }
 function vaciarPedido() { SEL = []; guardarPedido(); pintar(); }
-function lineaPrenda(p) { return p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.precio != null ? ', ' + precio(p.precio) : '') + (p.camino ? ', en camino' : '') + ')'; }
+function lineaPrenda(p) { return p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.precio != null ? ', ' + precio(p.precio) : '') + ')'; }
 function mensajePedido(ps) {
   if (ps.length === 1) return 'Hola! Vengo del catálogo de CALIDAD 593 y me interesa la prenda ' + lineaPrenda(ps[0]) + '. ¿Sigue disponible?';
   return 'Hola! Vengo del catálogo de CALIDAD 593 y me interesan estas prendas:\n' + ps.map(function (p) { return '• ' + lineaPrenda(p); }).join('\n') + '\n¿Siguen disponibles?';
@@ -302,7 +302,7 @@ function pintarPedido() {
 }
 function ver(i) {
   var p = C.items[i];
-  var msg = 'Hola! Me interesa ' + p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + (p.camino ? ', en camino' : '') + ')' + (p.precio == null ? '. ¿Qué precio tiene?' : '.');
+  var msg = 'Hola! Me interesa ' + p.id + ' (' + nombre(p) + (p.talla ? ', ' + tipoDato(p).rot.toLowerCase() + ' ' + p.talla : '') + ')' + (p.precio == null ? '. ¿Qué precio tiene?' : '.');
   var h = '<button class="cerrar" onclick="cerrar()" aria-label="Cerrar">×</button>' + (p.foto ? imgFoto(p, 1400) : '') +
     '<div class="c"><div class="fila"><span class="m">' + esc(nombre(p)) + '</span>' + (p.talla ? '<span class="tl">' + esc(pastilla(p)) + '</span>' : '') + '</div>' +
     (p.precio != null ? '<span class="pr">' + precioHtml(p.precio) + '</span>' : '<span class="pr preg">Pregunta el precio</span>') +
