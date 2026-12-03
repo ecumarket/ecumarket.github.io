@@ -307,7 +307,7 @@ $('velo').addEventListener('click', function (e) { if (e.target === this) cerrar
 // sin prendas marcadas, el botón de abajo no abre WhatsApp: explica qué hacer
 $('waPie').addEventListener('click', function (e) {
   if (!this.classList.contains('off')) return;
-  e.preventDefault(); var a = this; a.classList.add('aviso'); a.innerHTML = WA + 'Toca el círculo de cada prenda';
+  e.preventDefault(); var a = this; a.classList.add('aviso'); a.innerHTML = WA + 'Selecciona al menos una prenda';
   clearTimeout(a._t); a._t = setTimeout(pintarPedido, 2200);
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('velo').classList.contains('on')) cerrar(); });
