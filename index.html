@@ -165,6 +165,39 @@ select.chip.on{background-color:var(--negro);color:#fff;background-image:url("da
 /* Datos: los lee del catálogo de Google (Apps Script) en formato JSON. Solo datos públicos. */
 var FUENTE = 'https://script.google.com/macros/s/AKfycbynX0uyyQP_IRfgeq2PDNimsdVhW-XDuew0iCyHbbAQEdwbvOJdPtTXObQja99QAfIvLw/exec?formato=json';
 var C = null, F = { grupo: '', talla: '', publico: '' };
+/* Visitas: se avisa al catálogo de Google (que lo apunta en la hoja, solo para los socios) cuando alguien entra,
+   abre una prenda, pulsa WhatsApp o comparte. Nada personal: ni nombre, ni teléfono, ni IP.
+   No cuenta a los socios (?socio=1 una vez, desde el botón de la app) ni fuera de ecumarket.github.io. */
+var CUENTA = (function () {
+  var q = new URLSearchParams(location.search), ls = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  if (q.get('socio') === '1') ls('c593_socio', '1');
+  var activo = location.hostname === 'ecumarket.github.io' && ls('c593_socio') !== '1';
+  var ua = navigator.userAgent || '', ref = document.referrer || '';
+  var de = (q.get('de') || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30) ||
+    (/Instagram/i.test(ua) ? 'ig' : /FBAN|FBAV|FB_IAB/i.test(ua) ? 'fb' : /TikTok|musical_ly|BytedanceWebview/i.test(ua) ? 'tiktok' :
+      /google\./i.test(ref) ? 'google' : q.get('p') ? 'prenda' : 'directo');
+  var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { }
+  var z = /^America\/Guayaquil$|^Pacific\/Galapagos$/.test(tz) ? 'EC' : /^Europe\/Madrid$|^Atlantic\/Canary$|^Africa\/Ceuta$/.test(tz) ? 'ES' : tz ? 'otro' : '';
+  var a = /Mobi|Android|iPhone|iPad/i.test(ua) ? 'm' : 'o';
+  // quita ?de= y ?socio= de la barra para que, si alguien copia el enlace, no arrastre el origen
+  try { if (q.has('de') || q.has('socio')) { q.delete('de'); q.delete('socio'); var r = q.toString(); history.replaceState(null, '', location.pathname + (r ? '?' + r : '')); } } catch (e) { }
+  var URL_ = FUENTE.split('?')[0], vistas = {};
+  function enviar(t, p) {
+    if (!activo) return;
+    var d = { t: t, de: de, z: z, a: a };
+    if (p && p.length) d.p = p;
+    if (t === 'entrada') { var hoy = new Date().toDateString(); if (ls('c593_dia') !== hoy) { d.n = 1; ls('c593_dia', hoy); } }
+    var txt = JSON.stringify(d);
+    try { if (navigator.sendBeacon && navigator.sendBeacon(URL_, txt)) return; } catch (e) { }
+    try { fetch(URL_, { method: 'POST', body: txt, mode: 'no-cors', keepalive: true, credentials: 'omit' }); } catch (e) { }
+  }
+  return {
+    entrada: function () { enviar('entrada'); },
+    ficha: function (id) { if (vistas[id]) return; vistas[id] = 1; enviar('ficha', [id]); },
+    enviar: enviar
+  };
+})();
+
 var WA = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg>';
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -311,7 +344,7 @@ function ver(i) {
     '<button class="sec" onclick="copiar(this,\'' + esc(enlace(p)) + '\')">Copiar enlace</button></div>';
   var sigue = $('det').classList.contains('abierta') && $('velo').classList.contains('on');
   $('det').innerHTML = h; $('det').scrollTop = 0; $('velo').classList.add('on'); $('det').classList.add('abierta'); document.body.style.overflow = 'hidden';
-  VER = i; pintarFlechas();
+  VER = i; pintarFlechas(); CUENTA.ficha(p.id);
   try { history.replaceState(null, '', '?p=' + encodeURIComponent(p.id)); } catch (e) { }
   if (!sigue) $('det').querySelector('.cerrar').focus();
 }
@@ -336,11 +369,19 @@ function pintarFlechas() {
 })();
 function cerrar() { $('velo').classList.remove('on'); $('det').classList.remove('abierta'); document.body.style.overflow = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { } }
 function copiar(b, t) {
+  CUENTA.enviar('compartir', VER >= 0 && C && C.items[VER] ? [C.items[VER].id] : []);
   var ok = function () { b.textContent = 'Enlace copiado ✓'; };
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, function () { prompt('Copia el enlace:', t); });
   else prompt('Copia el enlace:', t);
 }
 $('velo').addEventListener('click', function (e) { if (e.target === this) cerrar(); });
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('a[href*="wa.me/"]'); if (!a) return;
+  var p = VER >= 0 && C && C.items[VER] ? C.items[VER].id : '';
+  if (a.id === 'waPie') CUENTA.enviar('pedido', SEL.slice());
+  else if (/wa\.me\/\?/.test(a.href)) CUENTA.enviar('compartir', p ? [p] : []);
+  else if (p) CUENTA.enviar('wa', [p]);
+}, true);
 // sin prendas marcadas, el botón de abajo no abre WhatsApp: explica qué hacer
 $('waPie').addEventListener('click', function (e) {
   if (!this.classList.contains('off')) return;
@@ -376,6 +417,7 @@ function cargar() {
     });
 }
 cargar();
+CUENTA.entrada();
 </script>
 </body>
 </html>
